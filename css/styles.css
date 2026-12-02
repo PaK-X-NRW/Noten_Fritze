@@ -437,6 +437,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ck-punkt.erledigt .ck-text { color: var(--text-muted); text-decoration: line-through; }
 .ck-punkt.ueberfaellig .ck-box { border-color: var(--danger); }
 .ck-punkt.ueberfaellig .ck-text { color: var(--danger); font-weight: 600; }
+.ck-menue { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.ck-menue .ck-mehr { color: var(--text-muted); font-weight: 700; }
+.ck-menue-knopf { width: 100%; justify-content: flex-start; }
+.ck-vorschau { margin: 0 0 8px; padding-left: 20px; }
+.ck-vorschau li { margin-bottom: 6px; }
 .ck-neu { display: block; width: 100%; min-height: 28px; padding: 0; border: 1px dashed var(--line); border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 16px; cursor: pointer; }
 .ck-eingabe { width: 100%; min-height: 32px; padding: 4px 6px; margin-bottom: 4px; font-size: 13px; }
 .sp-eintrag.weg { opacity: .6; }

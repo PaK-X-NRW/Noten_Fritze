@@ -4,6 +4,7 @@
      (Feld „Reihe“ im Planungsfenster, views.planung.js)
    - Ansehen: die Stunden der Reihe mit Thema, Phasen, Links und Dateinamen
    - Exportieren als Paket (JSON; Datei-Inhalte auf Wunsch) und Importieren
+     (auch von Hand oder per KI erzeugte Pakete; „Anleitung für die KI“)
    - In eine Klasse übernehmen: stundenweise auf die freien Stunden ab einem
      Datum verteilen (schon geplante Stunden werden übersprungen), mit Vorschau;
      danach sind es ganz normale Planungen
@@ -39,6 +40,7 @@
       homeUmschalterHTML("reihen") +
       '<div class="grow"></div>' +
       '<button class="iconbtn" data-action="settings" title="Einstellungen">⚙️</button>' +
+      '<button class="btn" data-action="reihe-ki" title="Text, der einer KI das Format einer Reihen-Datei erklärt">Anleitung für die KI</button>' +
       '<button class="btn" data-action="reihe-import">Reihe importieren</button>' +
       '<input type="file" id="reihe-datei" accept=".json,application/json" hidden>';
 
@@ -135,6 +137,44 @@
     if (status !== "abgebrochen") UI.toast("Reihe „" + r.name + "“ gespeichert");
   }
 
+  // Text für die KI: Format einer Reihen-Datei (Thema und Bausteine je Stunde)
+  function reiheKiAnleitung() {
+    const erste = (state.settings.stundenzeiten || []).find((b) => b.art === "stunde");
+    const dauer = erste ? Store.hhmmZuMinuten(erste.ende) - Store.hhmmZuMinuten(erste.start) : 45;
+    const text = [
+      "Erstelle mir die geplante Unterrichtsreihe zusätzlich als Reihen-Datei für die App Noten-Fritze, als JSON " +
+        "(Datei mit der Endung .json oder als Codeblock).",
+      "",
+      "Format:",
+      "{",
+      '  "app": "noten-fritze-reihe",',
+      '  "name": "Bruchrechnung",',
+      '  "stunden": [',
+      "    {",
+      '      "thema": "Brüche darstellen",',
+      '      "bausteine": [',
+      '        { "phase": "Einstieg", "minuten": 5, "text": "Pizza-Bild an der Tafel: Wie viel ist ein Viertel?" },',
+      '        { "phase": "Erarbeitung", "minuten": 20, "text": "Arbeitsblatt 1 in Partnerarbeit" },',
+      '        { "phase": "Sicherung", "minuten": 10, "text": "Ergebnisse an der Tafel sammeln" },',
+      '        { "typ": "link", "phase": "Übung", "minuten": 10, "url": "https://example.org/uebung", "text": "Online-Übung" },',
+      '        { "phase": "Hausaufgabe", "text": "S. 34 Nr. 2 und 3" }',
+      "      ]",
+      "    }",
+      "  ]",
+      "}",
+      "",
+      "Regeln:",
+      "- Ein Eintrag in \"stunden\" je Unterrichtsstunde (" + dauer + " Minuten), in der richtigen Reihenfolge. " +
+        "Eine Doppelstunde sind zwei Einträge hintereinander.",
+      "- Phasen: " + Calc.PHASEN.join(", ") + " (andere Namen sind erlaubt).",
+      "- \"minuten\" als ganze Zahl; zusammen höchstens " + dauer + " Minuten je Stunde.",
+      "- Links als eigener Baustein mit \"typ\": \"link\" und \"url\".",
+      "- Kein Datum und keine Klasse – die wähle ich beim Übernehmen in Noten-Fritze.",
+      "- Keine weiteren Felder, keine Kommentare im JSON."
+    ].join("\n");
+    api.kiAnleitungDialog("Anleitung für die KI · Reihe", text);
+  }
+
   // Dateiauswahl muss direkt im Tipp passieren (sonst blockt iOS)
   function reiheImportStart() {
     const feld = UI.$("#reihe-datei");
@@ -148,7 +188,7 @@
       leser.readAsText(datei);
     }).then((text) => {
       let paket;
-      try { paket = JSON.parse(text); } catch (e) { throw new Error("Die Datei ist keine gültige Reihen-Datei."); }
+      try { paket = api.jsonAusText(text); } catch (e) { throw new Error("Die Datei ist keine gültige Reihen-Datei."); }
       const r = Store.reiheAusPaket(paket);
       return uebernehmenDialog(r.name, r.vorlage, r.dateien, null);
     });
@@ -231,6 +271,6 @@
   }
 
   Object.assign(global.Views, {
-    ViewReihen, reiheAnsehen, reiheExport, reiheImportStart, reiheUebernehmen
+    ViewReihen, reiheAnsehen, reiheExport, reiheImportStart, reiheUebernehmen, reiheKiAnleitung
   });
 })(window);

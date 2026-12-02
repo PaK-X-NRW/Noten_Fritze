@@ -18,10 +18,10 @@
     trackerStundeBeenden, trackerVerlassen, trackerRaumDialog, trackerTap, trackerUndo, trackerHeatPause,
     besprechungStep, stundenzeitenAktion, neuigkeitenDialog,
     stundenplanEinrichten, ansichtSetzen, wocheBlaettern, stundenplanZelle, abWocheUmstellen, plaeneDialog,
-    checkToggle, checkNeu, checkBearbeiten,
+    checkToggle, checkNeu, checkBearbeiten, checkMenue,
     monatBlaettern, monatTag, ansichtWechseln, terminBearbeiten, terminNeu, krankDialog,
     bausteinNeu, planungZurueck, planungAusfall, planungRuecken, planungKlasse, planungTracker, planungMenue, planungUebernehmen, fahrplanDialog,
-    reiheAnsehen, reiheExport, reiheImportStart, reiheUebernehmen
+    reiheAnsehen, reiheExport, reiheImportStart, reiheUebernehmen, reiheKiAnleitung
   } = global.Views;
 
   // =========================================================================
@@ -150,6 +150,7 @@
     "ck-toggle": (el) => checkToggle(el),
     "ck-neu": (el) => checkNeu(el),
     "ck-bearbeiten": (el) => checkBearbeiten(el),
+    "ck-menue": () => checkMenue(),
     // Kalender (views.kalender.js)
     "sp-ansicht": (el) => ansichtWechseln(el.getAttribute("data-ansicht")),
     "mo-blaettern": (el) => monatBlaettern(el.getAttribute("data-schritt")),
@@ -170,6 +171,7 @@
     "reihe-ansehen": (el) => reiheAnsehen(el),
     "reihe-export": (el) => reiheExport(el),
     "reihe-import": () => reiheImportStart(),
+    "reihe-ki": () => reiheKiAnleitung(),
     "reihe-uebernehmen": (el) => reiheUebernehmen(el),
     "tracker-fahrplan": () => state.tracker && fahrplanDialog(state.klasseId, state.tracker.stunde),
     // Startseite: vergessene Stunde einer Klasse ansehen (Tracker-Start fragt nach)

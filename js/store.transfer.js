@@ -283,7 +283,9 @@
   // Paket prüfen und vorbereiten: Dateien mit Inhalt bekommen neue IDs, die
   // Bausteine zeigen darauf. Rückgabe: { name, vorlage, dateien (Datensätze) }
   function reiheAusPaket(paket) {
-    if (!paket || paket.app !== "noten-fritze-reihe" || !Array.isArray(paket.stunden) || !paket.stunden.length) {
+    // Auch von Hand oder per KI erzeugte Pakete: "app" darf fehlen, Stunden
+    // dürfen reine Themen sein, Bausteine werden bereinigt (Calc.bausteinAusDatei).
+    if (!paket || (paket.app && paket.app !== "noten-fritze-reihe") || !Array.isArray(paket.stunden) || !paket.stunden.length) {
       throw new Error("Das ist keine Reihen-Datei von Noten-Fritze.");
     }
     const neu = {}, dateien = [];
@@ -293,11 +295,15 @@
       dateien.push({ id: neu[d.id], name: d.name || "Datei", mime: d.mime || "application/octet-stream",
         groesse: d.groesse || 0, daten: ausBase64(d.daten64), behalten: false, entferntAm: null, erstelltAm: now() });
     });
-    const vorlage = paket.stunden.map((st) => ({
-      thema: String((st && st.thema) || ""), einheit: st && st.einheit,
-      bausteine: ((st && st.bausteine) || []).filter(Boolean).map((x) => Object.assign({}, x,
-        x.typ === "datei" ? { dateiId: neu[x.dateiId] || x.dateiId || null } : {}))
-    }));
+    const vorlage = paket.stunden.map((st) => {
+      if (typeof st === "string") st = { thema: st };
+      const bausteine = Array.isArray(st && st.bausteine) ? st.bausteine : [];
+      return {
+        thema: String((st && st.thema) || "").trim(), einheit: st && st.einheit,
+        bausteine: bausteine.map((x) => global.Calc.bausteinAusDatei(x)).filter(Boolean).map((x) =>
+          x.typ === "datei" ? Object.assign(x, { dateiId: neu[x.dateiId] || x.dateiId || null }) : x)
+      };
+    });
     return { name: String(paket.name || ""), vorlage, dateien };
   }
 

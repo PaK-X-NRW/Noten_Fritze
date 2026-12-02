@@ -6,7 +6,8 @@
      Welche Version an einem Datum gilt, A/B-Wochen und Archiv rechnet
      calc.stundenplan.js.
    - Store.Wochennotizen: freie Notiz je Woche (Schlüssel = Montag) und die
-     Checklisten „Vorbereitung“ je Tag dieser Woche
+     Checklisten „Vorbereitung“ je Tag dieser Woche (Import: an mehrere Tage
+     auf einmal anhängen, checklistenAnhaengen)
    - Store.Termine: Kalender (Termine, Ferien, Änderungen einzelner Stunden:
      Ausfall, Verschieben mit Platztausch, Hinweis) und TERMIN_ARTEN
    - Store.Planungen: Fahrplan je Stunde (Store „planungen“); beim Verschieben
@@ -413,6 +414,43 @@
       n.checklisten = n.checklisten || {};
       n.checklisten[datum] = (punkte || []).filter((x) => String(x.text || "").trim());
       return wochennotizSchreiben(n);
+    },
+    // Import: Punkte an die Checklisten mehrerer Tage anhängen. Liest die
+    // betroffenen Wochen frisch, überspringt Doppelte und Wochenende
+    // (Calc.checklisteImportPlan) und schreibt alle Wochen in EINER Transaktion.
+    //   tage: [{ datum, punkte: [Texte] }]   Rückgabe: Anzahl neuer Punkte
+    async checklistenAnhaengen(tage) {
+      const montage = [];
+      (tage || []).forEach((t) => {
+        const m = global.Calc.montagVon(t.datum);
+        if (montage.indexOf(m) === -1) montage.push(m);
+      });
+      const saetze = await Promise.all(montage.map((m) => DB.get("wochennotizen", m)));
+      const jeMontag = {}, vorhanden = {};
+      montage.forEach((m, i) => {
+        jeMontag[m] = saetze[i] || { montag: m, text: "" };
+        Object.assign(vorhanden, jeMontag[m].checklisten || {});
+      });
+      const geaendert = {};
+      let anzahl = 0;
+      global.Calc.checklisteImportPlan(tage, vorhanden).forEach((p) => {
+        if (!p.neu.length) return;
+        const n = jeMontag[global.Calc.montagVon(p.datum)];
+        n.checklisten = n.checklisten || {};
+        n.checklisten[p.datum] = (n.checklisten[p.datum] || [])
+          .concat(p.neu.map((text) => ({ id: uid(), text, erledigt: false })));
+        geaendert[n.montag] = n;
+        anzahl += p.neu.length;
+      });
+      if (!anzahl) return 0;
+      const t = now();
+      await DB.atomar(["wochennotizen"], (os) => {
+        Object.keys(geaendert).forEach((m) => {
+          const n = geaendert[m];
+          os("wochennotizen").put({ montag: m, text: String(n.text || ""), checklisten: n.checklisten, updatedAt: t });
+        });
+      });
+      return anzahl;
     }
   };
 

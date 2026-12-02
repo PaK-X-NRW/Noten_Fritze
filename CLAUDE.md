@@ -316,7 +316,7 @@ beim allerersten Start erscheint er bewusst nicht.
   (`EVENT_TYPES`)** definiert – Reihenfolge dort = Anzeigereihenfolge. Keine
   hartcodierten Typen-Listen in Views duplizieren. `aufKachel` entscheidet, ob ein
   Typ einen Button auf der Tracker-Kachel bekommt (`Store.KACHEL_EVENT_TYPES`) oder
-  nur über einen Modus erfassbar ist („Fehlende HA“, „Leistungsverweigerung“).
+  nur über einen Modus erfassbar ist („Keine HA/kein Material“, „Leistungsverweigerung“).
   Kachel-Typen tragen zusätzlich ein `icon` (★/★★/★★★/⚡), das die Buttons als
   Piktogramm zeigt.
 - Heatmap (0–100 Punkte) ist **bewusst unabhängig** von den Mitarbeitspunkten –
@@ -388,6 +388,16 @@ beim allerersten Start erscheint er bewusst nicht.
   der Datensatz erst ohne Text **und** ohne Punkte. Kein `DB_VERSION`-Sprung, im Backup enthalten.
   Abhaken ändert nur den Punkt im DOM (kein `render()`), Änderungen laufen über eine Kette;
   offene Punkte vergangener Tage sind rot, nichts wandert automatisch.
+  **Checkliste als Datei** (Menü hinter „✓ Vorbereitung“, `checkMenue` in views.stundenplan.js):
+  `Calc.checklisteAusDatei` liest `{ app: "noten-fritze-checkliste", tage: [{ datum, punkte }] }`,
+  `{ datum?, punkte }` oder eine reine Liste (Punkte als Text oder `{ text }`, Haken/IDs zählen
+  nicht), `Calc.checklisteImportPlan` plant das **Anhängen** (gleicher Text, Groß-/Kleinschreibung
+  egal = übersprungen, auch doppelt in der Datei; Sa/So nicht übernommen, weil der Wochenplan sie
+  nicht zeigt), `Store.Wochennotizen.checklistenAnhaengen` liest die Wochen frisch und schreibt
+  alle in **einer** Transaktion. Punkte ohne Datum: Tag der angezeigten Woche wählen.
+  „Text einfügen“ nimmt das JSON aus dem Chat (`Views.jsonAusText` schneidet ```-Blöcke ab).
+  `Calc.checklisteDatei` speichert eine Woche (ohne Haken). `kiAnleitungDialog` zeigt den Text
+  für die KI (Zwischenablage, sonst markieren) – auch für Reihen (`reiheKiAnleitung`).
   Kaskade: `Klassen.remove` entfernt die Einträge der Klasse aus **allen** Versionen
   (gleiche Transaktion). Nicht im Klassen-Export (der Plan gehört der Lehrkraft),
   aber im Backup. Tracker-Start: `Calc.eintragJetzt` belegt den Raum vor und macht
@@ -464,6 +474,9 @@ beim allerersten Start erscheint er bewusst nicht.
   Transaktion. Paket-Datei `{ app: "noten-fritze-reihe", name, stunden, dateien }`
   (`Store.reihePaket` / `Store.reiheAusPaket`): Datei-Inhalte als Base64 nur auf Wunsch,
   importierte Dateien bekommen neue IDs; ohne Inhalt bleibt nur der Dateiname im Baustein.
+  Pakete dürfen von Hand oder per KI entstehen (Knopf „Anleitung für die KI“ in der Ansicht):
+  `app` darf fehlen, eine Stunde darf ein reines Thema sein, `Calc.bausteinAusDatei` behält nur
+  die bekannten Felder (unbekannter Typ = Text, Minuten als ganze Zahl, leere fallen weg).
   Eine Übernahme innerhalb der App nutzt dieselben Datei-Datensätze weiter. Keine automatische
   Vorbelegung der Reihe in neuen Stunden (Absprache).
 - **Weiterschieben bei Ausfall:** `Calc.weiterschiebenZuege(…, vorher, nachher, …, modus)`
@@ -494,7 +507,7 @@ beim allerersten Start erscheint er bewusst nicht.
   (`heatEinfrieren`), setzt `state.tracker.heatPause`; währenddessen rechnet
   `heatAktuell` ohne Verfall, Meldungen geben weiter Punkte. Fortsetzen zieht die Uhr
   nach (`heatUhrNachziehen`), `trackerVerlassen` hebt die Pause auf (nur flüchtig).
-- **Tracker-Modi:** Abwesend / Verweigerung (🚫) / Keine HA / Heatmap liegen in der
+- **Tracker-Modi:** Abwesend / Verweigerung (🚫) / Keine HA/kein Material / Heatmap liegen in der
   Topbar (`state.trackerModus`); ein aktiver Modus setzt eine `modus-*`-Klasse am
   `<body>` (Farbschema) und macht die ganze Kachel zum Tap-Ziel. `ViewTracker` baut
   `state.tracker` nur neu auf, wenn Klasse oder Stunde wechseln – sonst gingen beim
@@ -569,6 +582,14 @@ beim allerersten Start erscheint er bewusst nicht.
   Quartalsabschluss in der Mitarbeitsnote landet). `Store.haNote6Pruefen` **schreibt
   nichts mehr**, es meldet dem Tracker nur die volle Dreiergruppe für den Toast –
   eine eigene Notenspalte darf dabei nicht entstehen. Select in den Einstellungen.
+- **Eltern informieren:** Ein Vermerk `keinehausaufgabe` steht für „Keine HA/kein Material“
+  (bewusst kein eigener Typ fürs Material). Nach dem Setzen zählt `trackerKeineHAToggle`
+  die Vermerke der Person in der Klasse **im Schuljahr** der Stunde (`Store.haImSchuljahr` →
+  `Calc.haImSchuljahr`, 1.8.–31.7., über Quartalsgrenzen – Absprache; die Notenübersicht
+  zählt dagegen je Quartal). `Calc.elternHinweisFaellig(anzahl, settings.elternHinweisHA)`
+  ist bei jedem Vielfachen wahr (3, 6, 9 …; 0 = aus) → `elternHinweisDialog`, nur ein
+  Hinweis mit OK, es wird nichts gespeichert. Fällt die Note 6 aus `haNote6Pruefen` auf
+  dieselbe Stunde, steht sie als Zeile im Fenster statt als eigener Toast.
 - **Quartal abschließen:** Button im Mitarbeit-Tab (nur bei konkretem Quartal),
   Dialog `quartalAbschliessenDialog` mit pro Schüler editierbaren
   Notenvorschlägen (vorbelegt mit dem auf eine Note gerundeten Ø, nicht mit dem rohen

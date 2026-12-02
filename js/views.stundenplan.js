@@ -10,7 +10,10 @@
    - Notiz je Woche (Wochenende / ToDos), darunter die nächsten Termine
    - Checkliste „✓ Vorbereitung“ je Tag über der 1. Stunde (Kopien, Versuche …):
      abhaken, Punkt direkt in der Zelle anlegen, Tipp auf den Text = ändern/löschen;
-     offene Punkte vergangener Tage rot
+     offene Punkte vergangener Tage rot; Tipp auf „✓ Vorbereitung“ = Menü:
+     als Datei oder Text importieren (an mehrere Tage anhängen, mit Vorschau),
+     Woche als Datei speichern, Anleitung für die KI (kiAnleitungDialog, auch
+     von views.reihen.js benutzt)
    - Tipp auf eine Klassenstunde öffnet die Stundenplanung als Fenster rechts
      neben dem Plan (views.planung.js, statt Notiz/Terminen), langes Drücken /
      Rechtsklick das Menü (Ausfall, Verschieben, Rücken, Hinweis, Termin)
@@ -140,7 +143,9 @@
 
     // Checkliste „Vorbereitung“ je Tag (Kopien, Versuche …) ganz oben
     const checklisten = bearbeiten ? {} : await Store.Wochennotizen.checklisten(montag);
-    const vorbereitung = bearbeiten ? "" : '<tr class="checkliste"><th class="sp-zeit"><strong>✓ Vorbereitung</strong></th>' +
+    const vorbereitung = bearbeiten ? "" : '<tr class="checkliste"><th class="sp-zeit">' +
+      '<button class="ck-menue" data-action="ck-menue" title="Importieren, als Datei speichern, Anleitung für die KI">' +
+        "<strong>✓ Vorbereitung</strong> <span class=\"ck-mehr\">⋯</span></button></th>" +
       daten.map((d, i) => '<td class="sp-check' + (i + 1 === heuteTag ? " heute" : "") + '" data-ck-datum="' + d + '">' +
         (checklisten[d] || []).map((x) => checkPunktHTML(x, d < heute)).join("") +
         '<button class="ck-neu" data-action="ck-neu" title="Punkt hinzufügen">＋</button></td>').join("") + "</tr>";
@@ -326,6 +331,194 @@
           x.erledigt = box.querySelector("#ck-erledigt").checked;
           close();
           await speichern(text ? liste.map((y) => (y === x ? Object.assign(x, { text }) : y)) : liste.filter((y) => y !== x));
+        }}
+      ]
+    });
+  }
+
+  // ---- Checkliste: Import, Datei, Anleitung für die KI ----------------------------
+  // Menü hinter „✓ Vorbereitung“. Die Dateiauswahl muss direkt im Tipp
+  // aufgehen (input.click() synchron), sonst blockt iOS.
+  function checkMenue() {
+    const montag = angezeigterMontag();
+    const knopf = (id, text, hint) => '<button class="btn ck-menue-knopf" id="' + id + '">' + text + "</button>" +
+      '<div class="hint" style="margin:2px 0 12px">' + hint + "</div>";
+    UI.modal({
+      title: "✓ Vorbereitung",
+      bodyHTML:
+        '<p class="muted">Die Checkliste kann auch aus einer Datei kommen – zum Beispiel von einer KI, mit der du ' +
+          "deine Stunden planst. Importierte Punkte werden angehängt; was schon dasteht, bleibt, und doppelte Punkte " +
+          "werden übersprungen.</p>" +
+        knopf("ck-m-datei", "Datei importieren …", "Eine JSON-Datei mit Punkten für einen oder mehrere Tage.") +
+        knopf("ck-m-text", "Text einfügen …", "Wenn die KI das JSON nur als Text liefert: kopieren und hier einfügen.") +
+        knopf("ck-m-speichern", "Diese Woche als Datei speichern", "Die Punkte von Mo–Fr mit Datum, ohne Haken – zum Aufheben oder Weitergeben.") +
+        knopf("ck-m-ki", "Anleitung für die KI", "Ein Text, der der KI das Dateiformat erklärt. Einfach in den Chat mit der KI kopieren.") +
+        '<input type="file" id="ck-datei" accept=".json,application/json" hidden>',
+      buttons: [{ label: "Schließen" }],
+      onMount: (box) => {
+        const datei = box.querySelector("#ck-datei");
+        const schliessen = () => { const b = box.querySelector(".actions .btn"); if (b) b.click(); };
+        box.querySelector("#ck-m-datei").addEventListener("click", () => datei.click());
+        datei.addEventListener("change", () => {
+          const f = datei.files && datei.files[0];
+          if (!f) return;
+          schliessen();
+          dateiAlsText(f).then((text) => checkImportText(text, montag)).catch(UI.fehlerMelden);
+        });
+        box.querySelector("#ck-m-text").addEventListener("click", () => { schliessen(); checkTextDialog(montag); });
+        box.querySelector("#ck-m-speichern").addEventListener("click", () => { schliessen(); checkWocheSpeichern(montag).catch(UI.fehlerMelden); });
+        box.querySelector("#ck-m-ki").addEventListener("click", () => {
+          schliessen();
+          kiAnleitungDialog("Anleitung für die KI · Checkliste", checkKiAnleitung());
+        });
+      }
+    });
+  }
+  function dateiAlsText(datei) {
+    return new Promise((resolve, reject) => {
+      const leser = new FileReader();
+      leser.onload = () => resolve(String(leser.result || ""));
+      leser.onerror = () => reject(leser.error);
+      leser.readAsText(datei);
+    });
+  }
+  function checkTextDialog(montag) {
+    UI.modal({
+      title: "Checkliste als Text einfügen",
+      bodyHTML: '<p class="muted">Das JSON aus dem Chat mit der KI hier einfügen.</p>' +
+        '<textarea id="ck-json" rows="10" style="width:100%;font-family:monospace;font-size:13px" placeholder=\'{ "app": "noten-fritze-checkliste", "tage": [ … ] }\'></textarea>',
+      buttons: [
+        { label: "Abbrechen" },
+        { label: "Weiter", className: "primary", onClick: (close, box) => {
+          const text = box.querySelector("#ck-json").value;
+          if (!text.trim()) { UI.toast("Bitte zuerst den Text einfügen"); return; }
+          close();
+          checkImportText(text, montag).catch(UI.fehlerMelden);
+        }}
+      ]
+    });
+  }
+  // JSON lesen; KI-Antworten stehen oft in ```json … ``` – das wird abgeschnitten.
+  function jsonAusText(text) {
+    let t = String(text || "").trim();
+    const block = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (block) t = block[1].trim();
+    try { return JSON.parse(t); } catch (e) {
+      throw new Error("Der Text ist kein gültiges JSON. Bitte die Datei bzw. den ganzen Text der KI übernehmen.");
+    }
+  }
+  // Prüfen, Vorschau zeigen, anhängen. Punkte ohne Datum: Tag der angezeigten Woche wählen.
+  async function checkImportText(text, montag) {
+    const datei = Calc.checklisteAusDatei(jsonAusText(text));
+    const heute = Store.datumLokal();
+    const wochenTage = [0, 1, 2, 3, 4].map((i) => Calc.datumPlusTage(montag, i));
+    const ohneDatum = datei.tage.find((t) => !t.datum);
+    const mitDatum = datei.tage.filter((t) => t.datum);
+    const tageFuer = (zielTag) => mitDatum.concat(ohneDatum ? [{ datum: zielTag, punkte: ohneDatum.punkte }] : []);
+    const vorhandenLaden = async (tage) => {
+      const montage = [];
+      tage.forEach((t) => { const m = Calc.montagVon(t.datum); if (montage.indexOf(m) === -1) montage.push(m); });
+      const listen = await Promise.all(montage.map((m) => Store.Wochennotizen.checklisten(m)));
+      return listen.reduce((o, l) => Object.assign(o, l), {});
+    };
+    const vorschauHTML = (plan) =>
+      '<ul class="ck-vorschau">' + plan.map((p) => "<li>" + (p.wochenende
+        ? '<span class="danger-text">' + tagKurz(p.datum) + " liegt am Wochenende und wird nicht übernommen (" + p.anzahl + (p.anzahl === 1 ? " Punkt" : " Punkte") + ").</span>"
+        : "<strong>" + tagKurz(p.datum) + "</strong> " + p.datum.slice(0, 4) + ": " +
+          (p.neu.length ? p.neu.length + (p.neu.length === 1 ? " neuer Punkt" : " neue Punkte") : "nichts Neues") +
+          (p.doppelt ? ' <span class="muted">(' + p.doppelt + " schon vorhanden, wird übersprungen)</span>" : "") +
+          (p.neu.length ? '<div class="hint">' + p.neu.map((x) => UI.esc(x)).join(" · ") + "</div>" : "")) +
+        "</li>").join("") + "</ul>" +
+      (datei.falscheDaten.length ? '<p class="danger-text">Nicht übernommen, weil das Datum nicht stimmt: ' +
+        datei.falscheDaten.map((d) => UI.esc(d)).join(", ") + " (erwartet JJJJ-MM-TT).</p>" : "");
+    let zielTag = wochenTage.indexOf(heute) >= 0 ? heute : montag;
+    let plan = [];
+    const aktualisieren = async (box) => {
+      const tage = tageFuer(zielTag);
+      plan = Calc.checklisteImportPlan(tage, await vorhandenLaden(tage));
+      box.querySelector("#ck-plan").innerHTML = vorschauHTML(plan);
+    };
+    UI.modal({
+      title: "Checkliste importieren",
+      bodyHTML:
+        (ohneDatum
+          ? UI.field(ohneDatum.punkte.length + (ohneDatum.punkte.length === 1 ? " Punkt" : " Punkte") + " ohne Datum – an welchen Tag?", "zieltag", zielTag, {
+              type: "select", options: wochenTage.map((d) => ({ value: d, label: tagKurz(d) + d.slice(0, 4) })) })
+          : "") +
+        '<div id="ck-plan"><p class="muted">Einen Moment …</p></div>',
+      onMount: (box) => {
+        const wahl = box.querySelector('[name="zieltag"]');
+        if (wahl) wahl.addEventListener("change", () => { zielTag = wahl.value; aktualisieren(box).catch(UI.fehlerMelden); });
+        aktualisieren(box).catch(UI.fehlerMelden);
+      },
+      buttons: [
+        { label: "Abbrechen" },
+        { label: "Anhängen", className: "primary", onClick: async (close) => {
+          const neu = plan.reduce((n, p) => n + p.neu.length, 0);
+          if (!neu) { UI.toast("Es gibt nichts Neues zum Anhängen"); return; }
+          close();
+          const anzahl = await Store.Wochennotizen.checklistenAnhaengen(tageFuer(zielTag));
+          const erster = plan.find((p) => p.neu.length);
+          state.stundenplanWoche = Calc.montagVon(erster.datum);
+          await render();
+          UI.toast(anzahl + (anzahl === 1 ? " Punkt" : " Punkte") + " in die Vorbereitung übernommen");
+        }}
+      ]
+    });
+  }
+  async function checkWocheSpeichern(montag) {
+    const datei = Calc.checklisteDatei(await Store.Wochennotizen.checklisten(montag));
+    if (!datei.tage.length) { UI.toast("In dieser Woche steht noch nichts in der Vorbereitung"); return; }
+    const status = await CSV.speichern("vorbereitung_" + montag + ".json", JSON.stringify(datei, null, 2), "application/json");
+    if (status !== "abgebrochen") UI.toast("Vorbereitung der Woche gespeichert");
+  }
+  // „Mi 02.12.2026“
+  function heuteText() {
+    const h = Store.datumLokal();
+    return tagKurz(h) + h.slice(0, 4);
+  }
+  function checkKiAnleitung() {
+    return [
+      "Erstelle mir zusätzlich eine Checkliste „Vorbereitung“ für die App Noten-Fritze als JSON " +
+        "(Datei mit der Endung .json oder als Codeblock).",
+      "Sie enthält, was ich an einem Schultag VOR der ersten Stunde vorbereiten muss: z. B. Kopien (mit Anzahl), " +
+        "Material, Geräte, Räume, Absprachen.",
+      "",
+      "Format:",
+      "{",
+      '  "app": "noten-fritze-checkliste",',
+      '  "tage": [',
+      '    { "datum": "2026-12-07", "punkte": ["Arbeitsblatt Brüche für 9a kopieren (28×)", "Beamer in Raum 204 testen"] },',
+      '    { "datum": "2026-12-08", "punkte": ["Versuchsmaterial für LK 12 aus der Sammlung holen"] }',
+      "  ]",
+      "}",
+      "",
+      "Regeln:",
+      "- Datum im Format JJJJ-MM-TT, nur Montag bis Freitag. Heute ist " + heuteText() + ".",
+      "- Ein Eintrag in \"tage\" je Schultag; ein Punkt = eine kurze, konkrete Aufgabe (höchstens 300 Zeichen).",
+      "- Keine weiteren Felder, keine Kommentare im JSON."
+    ].join("\n");
+  }
+  // Anleitung für die KI anzeigen und kopieren (Zwischenablage, sonst markieren)
+  function kiAnleitungDialog(titel, text) {
+    UI.modal({
+      title: titel,
+      bodyHTML: '<p class="muted">Diesen Text in den Chat mit deiner KI kopieren und darunter schreiben, worum es geht ' +
+          "(z. B. die geplanten Stunden). Die Antwort dann hier importieren – als Datei oder über „Text einfügen“. " +
+          "Noten-Fritze schickt dabei selbst nichts ins Internet.</p>" +
+        '<textarea id="ki-text" rows="14" readonly style="width:100%;font-family:monospace;font-size:12px">' + UI.esc(text) + "</textarea>",
+      buttons: [
+        { label: "Schließen" },
+        { label: "Kopieren", className: "primary", onClick: (close, box) => {
+          const feld = box.querySelector("#ki-text");
+          const markieren = () => { feld.focus(); feld.select(); feld.setSelectionRange(0, feld.value.length); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => { UI.toast("Anleitung kopiert"); close(); },
+              () => { markieren(); UI.toast("Text ist markiert – jetzt kopieren"); });
+          } else {
+            markieren();
+            UI.toast("Text ist markiert – jetzt kopieren");
+          }
         }}
       ]
     });
@@ -654,7 +847,8 @@
 
   Object.assign(global.Views, {
     ViewStundenplan, stundenplanEinrichten, ansichtSetzen, wocheBlaettern,
-    stundenplanZelle, abWocheUmstellen, plaeneDialog, checkToggle, checkNeu, checkBearbeiten,
+    stundenplanZelle, abWocheUmstellen, plaeneDialog, checkToggle, checkNeu, checkBearbeiten, checkMenue,
+    kiAnleitungDialog, jsonAusText,
     // Bausteine für views.kalender.js
     terminText, terminFarbe, terminChipHTML, tagMonat, datumLang, tagKurz, blockName, angezeigterMontag
   });

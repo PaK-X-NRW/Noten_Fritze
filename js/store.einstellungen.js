@@ -133,6 +133,9 @@
     // "note6"  = jede 3. vergessene HA je Quartal erzeugt automatisch eine
     //            Note 6 in „Mündliche Mitarbeit", HA geben dann keine Punkte
     haModus: "punkte",
+    // Tracker: Erinnerung „Eltern informieren“ beim 3., 6., 9. … Vermerk
+    // „Keine HA/kein Material“ im Schuljahr; 0 = keine Erinnerung
+    elternHinweisHA: 3,
     // Stundenzeiten: Stunden und Pausen als Blöcke (siehe oben), gelten für
     // jeden Schultag gleich. Hieß bis 1.15 `stundenplan` (nur Stunden).
     stundenzeiten: defaultStundenzeiten(),

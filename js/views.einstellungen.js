@@ -207,6 +207,7 @@
       danach: () => { state.notenHalbjahr = ""; state.auswertungQuartal = ""; } },
     schuelerSortierung: { art: "auswahl", werte: ["nachname", "manuell"], meldung: "Gespeichert" },
     haModus: { art: "auswahl", werte: ["punkte", "note6"], meldung: "Gespeichert" },
+    elternHinweisHA: { art: "zahl", min: 0, max: 20, ersatz: 3, meldung: "Gespeichert" },
     sitzplanKachelSpalten: { art: "zahl", min: 6, max: 15, ersatz: 9, meldung: "Gespeichert" },
     heatStartWert: { art: "zahl", min: 0, max: 100, meldung: "Startwert gespeichert" },
     heatVerfallPunkte: { art: "zahl", min: 0, meldung: "Heatmap-Verfall gespeichert" },
@@ -339,6 +340,8 @@
             { value: "punkte", label: "Punkteabzug in der Mitarbeit" },
             { value: "note6", label: "Ab der 3. je eine Note 6 (Mündliche Mitarbeit)" }
           ], hint: "Bei „Note 6“ geben vergessene Hausaufgaben keine Punkte; je drei vergessene HA im Quartal kommt eine zusätzliche Stundennote 6 in den Notenvorschlag – eine eigene Notenspalte entsteht dabei nicht." }) +
+          zahlZeile("Eltern informieren ab … Mal keine HA/kein Material", "elternHinweisHA", s,
+            "Der Tracker erinnert beim 3., 6., 9. … Mal im Schuljahr (bei Einstellung 3). 0 = keine Erinnerung.") +
         "</div>",
         '<div class="card"><h2>Mitarbeit – Notenschwellen</h2>' +
           '<p class="muted">Übersetzt die Punkte einer einzelnen Stunde in eine Stundennote; der Vorschlag für die Mitarbeitsnote ist der Ø aller Stundennoten. Einzelne Klassen können eigene Schwellen bekommen (Klasse → Auswertung → Schwellen), z. B. weil eine Biologiestunde andere Mitarbeit ermöglicht als eine Deutschstunde.</p>' +

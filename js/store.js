@@ -63,7 +63,7 @@
     { id: "stoerung",  label: "Störung",           kurz: "Störung",  farbe: "#c62828", defaultPunkte: -2, positiv: false, aufKachel: true, icon: "⚡" },
     // Erfassung nur über Tracker-Modus: die Stunde zählt als Note 6 (Calc)
     { id: "verweigerung", label: "Leistungsverweigerung", kurz: "Verweigerung", farbe: "#4a148c", defaultPunkte: 0, positiv: false, aufKachel: false },
-    { id: "keinehausaufgabe", label: "Fehlende HA", kurz: "keine HA", farbe: "#b9770e", defaultPunkte: -1, positiv: false, aufKachel: false }
+    { id: "keinehausaufgabe", label: "Keine HA/kein Material", kurz: "keine HA/Mat.", farbe: "#b9770e", defaultPunkte: -1, positiv: false, aufKachel: false }
   ];
   const KACHEL_EVENT_TYPES = EVENT_TYPES.filter((t) => t.aufKachel);
   const EVENT_TYPE_MAP = EVENT_TYPES.reduce((m, t) => (m[t.id] = t, m), {});
@@ -757,6 +757,14 @@
     return anzahl > 0 && anzahl % 3 === 0;
   }
 
+  // Vermerke „Keine HA/kein Material“ der Schülerin bzw. des Schülers in
+  // dieser Klasse im Schuljahr des Stichtags (Calc.haImSchuljahr) – für die
+  // Erinnerung „Eltern informieren“ im Tracker.
+  async function haImSchuljahr(klasseId, schuelerId, stichtag) {
+    const ereignisse = (await Ereignisse.bySchueler(schuelerId)).filter((e) => e.klasseId === klasseId);
+    return global.Calc.haImSchuljahr(ereignisse, schuelerId, stichtag);
+  }
+
   // Die übrigen Store-Teile hängen sich per Object.assign an diesen Namespace
   // (store.einstellungen.js, store.migrationen.js, store.transfer.js,
   // store.demo.js) – siehe Kopfkommentar.
@@ -776,6 +784,6 @@
     Stunden, neueStunde,
     Abwesenheiten,
     normalisiereSchuelerHeat,
-    haNote6Pruefen
+    haNote6Pruefen, haImSchuljahr
   };
 })(window);

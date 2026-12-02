@@ -10,6 +10,15 @@
 
   global.NEUIGKEITEN = [
     {
+      version: "1.20.0", datum: "2026-12-02", titel: "Eltern informieren, Vorbereitung mit KI",
+      punkte: [
+        "Im Tracker heißt „Keine HA“ jetzt „Keine HA/kein Material“. Beim 3., 6., 9. … Mal im Schuljahr erinnert dich ein Fenster daran, die Eltern zu informieren. Die Anzahl stellst du unter Einstellungen → Mitarbeit ein (0 = aus).",
+        "Planst du deine Stunden mit einer KI, kann sie dir die Vorbereitung für den Tag gleich mit erzeugen: Tipp auf „✓ Vorbereitung“ im Wochenplan → „Anleitung für die KI“ kopieren und der KI geben, dann die Antwort als Datei oder über „Text einfügen“ übernehmen. Das geht auch für mehrere Tage auf einmal. Was schon dasteht, bleibt.",
+        "Auch eine ganze Unterrichtsreihe kann dir die KI als Datei erstellen: Unter „Reihen“ erklärt ihr „Anleitung für die KI“ das Format. Mit „Reihe importieren“ verteilst du die Stunden dann auf deine Klasse.",
+        "Stunden zu einer bestehenden Reihe dazunehmen: beim Importieren denselben Reihennamen und dieselbe Klasse wählen und ein Startdatum angeben. Die neuen Stunden kommen dann automatisch zur Reihe dazu. Sie landen nur in Stunden, die noch keine Planung haben; schon geplante Stunden werden übersprungen."
+      ]
+    },
+    {
       version: "1.19.0", datum: "2026-11-03", titel: "Quartalsabschluss korrigieren, Einstellungen aufgeräumt",
       punkte: [
         "Zu früh abgeschlossen? Direkt nach „Quartal abschließen“ im Hinweis auf „Rückgängig“ tippen.",

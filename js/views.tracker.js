@@ -3,7 +3,8 @@
    - Erfassung läuft immer in einer Unterrichtsstunde (Store.Stunden), die
      beim Start angelegt, fortgesetzt und beendet werden kann
    - Kacheln tragen nur die Ereignistypen mit aufKachel = true
-   - Abwesend / Verweigerung / keine HA / Heatmap laufen als Modi über die Topbar
+   - Abwesend / Verweigerung / keine HA/kein Material / Heatmap laufen als Modi über die Topbar
+   - Erinnerung „Eltern informieren“ beim 3., 6., 9. … Mal keine HA im Schuljahr
    - Heatmap verfällt nur innerhalb einer laufenden Stunde (dazwischen eingefroren)
    - Pausetaste hält den Verfall an, bis sie gelöst oder der Tracker verlassen wird
    - Vergessene (nicht beendete) Stunden: Start-Dialog fragt nach, ob noch
@@ -12,13 +13,13 @@
 (function (global) {
   "use strict";
 
-  const { state, go, render, sitzrasterHTML } = global.Views;
+  const { state, go, render, sitzrasterHTML, nameHTML } = global.Views;
 
   // Die vier Topbar-Modi. Im Modus ist die ganze Kachel ein Tap-Ziel.
   const MODI = {
     abwesend: { icon: "🤒", label: "Abwesend", hinweis: "Schüler/innen antippen, die heute fehlen. Sie werden ausgegraut und zählen nicht in die Auswertung." },
     verweigerung: { icon: "🚫", label: "Verweigerung", hinweis: "Schüler/innen antippen, die die Mitarbeit verweigern. Die Stunde zählt als Note 6; Meldungen dieser Stunde entfallen, vergessene Hausaufgaben bleiben gezählt." },
-    keineha:  { icon: "📕", label: "Keine HA", hinweis: "Schüler/innen antippen, die keine Hausaufgaben haben. Der Vermerk gilt für diese Stunde." },
+    keineha:  { icon: "📕", label: "Keine HA/kein Material", hinweis: "Schüler/innen antippen, die keine Hausaufgaben oder kein Material haben. Der Vermerk gilt für diese Stunde." },
     heat:     { icon: "⚙️", label: "Heatmap",  hinweis: "Schüler/in antippen, um den Heatmap-Wert direkt zu setzen." }
   };
 
@@ -434,7 +435,7 @@
 
     const vermerke =
       (abwesend ? ' <span class="muted">(abwesend)</span>' : "") +
-      (keineHA ? ' <span class="tag-ha">keine HA</span>' : "") +
+      (keineHA ? ' <span class="tag-ha">keine HA/Mat.</span>' : "") +
       (verweigert ? ' <span class="tag-verweigerung">Verweigerung</span>' : "");
 
     return '<div class="seat tracker heat' + (abwesend ? " abwesend" : "") + (modus ? " modus" : "") + '"' +
@@ -550,15 +551,38 @@
     return e;
   }
 
-  // „Keine Hausaufgaben“ für diese Stunde vermerken bzw. wieder entfernen.
+  // „Keine HA/kein Material“ für diese Stunde vermerken bzw. wieder entfernen.
   async function trackerKeineHAToggle(sid) {
     const e = await trackerVermerkToggle(sid, "keinehausaufgabe", "keineHA",
-      state.settings.mitarbeitPunkte.keinehausaufgabe, "keine Hausaufgaben");
+      state.settings.mitarbeitPunkte.keinehausaufgabe, "keine HA/kein Material");
+    if (!e) return;   // Vermerk entfernt: keine Hinweise
     // Im Modus „note6“ zählt jede 3. vergessene HA des Quartals als Note 6
     // im Notenvorschlag – übertragen wird sie mit dem Quartalsabschluss.
-    if (e && await Store.haNote6Pruefen(state.klasseId, sid, e.quartal)) {
+    const note6 = await Store.haNote6Pruefen(state.klasseId, sid, e.quartal);
+    // Erinnerung „Eltern informieren“: gezählt wird im ganzen Schuljahr der
+    // Stunde (auch beim Nachtragen liegt e.timestamp in der Stunde).
+    const anzahl = await Store.haImSchuljahr(state.klasseId, sid, Calc.tagVonTs(e.timestamp));
+    if (Calc.elternHinweisFaellig(anzahl, state.settings.elternHinweisHA)) {
+      elternHinweisDialog(sid, anzahl, note6);
+    } else if (note6) {
       UI.toast("3× Hausaufgaben vergessen – zählt als Note 6 in der Mitarbeit");
     }
+  }
+
+  // Fenster „Eltern informieren“ – nur ein Hinweis, gespeichert wird nichts.
+  function elternHinweisDialog(sid, anzahl, note6) {
+    const t = state.tracker;
+    const s = t && t.students ? t.students[sid] : null;
+    const name = s ? nameHTML(s) : UI.esc((t && t.names && t.names[sid]) || "Diese Person");
+    UI.modal({
+      title: "Eltern informieren",
+      bodyHTML:
+        "<p>" + name + " hatte in diesem Schuljahr schon <strong>" + anzahl + "×</strong> " +
+          "keine Hausaufgaben bzw. kein Material.</p>" +
+        "<p>Denk daran, die Eltern zu informieren.</p>" +
+        (note6 ? '<p class="muted">Außerdem zählt das als Note 6 in der Mitarbeit (3× in diesem Quartal).</p>' : ""),
+      buttons: [{ label: "OK", className: "primary" }]
+    });
   }
 
   // „Leistungsverweigerung“ für diese Stunde vermerken bzw. wieder entfernen.

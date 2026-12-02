@@ -137,7 +137,7 @@
       id: "ha:" + kat.id + ":" + quartal,
       grp: "grp-sonstige",
       kopf: UI.esc(kat.name) +
-        '<br><span class="muted" style="text-transform:none;font-weight:400">vergessene HA · ' + quartal + ". Q</span>",
+        '<br><span class="muted" style="text-transform:none;font-weight:400">keine HA/kein Material · ' + quartal + ". Q</span>",
       zelle: (sp, ctx) => {
         const anzahl = ctx.ereignisse.filter((e) =>
           e.schuelerId === ctx.s.id && e.typ === "keinehausaufgabe" &&

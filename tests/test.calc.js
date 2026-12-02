@@ -361,6 +361,23 @@
       gleich(note6.x.haNoten, 1);
       gleich(note6.x.notenvorschlag, 4.5, "(4 + 4 + 4 + 6) / 4");
     });
+    fall("Eltern informieren: Zählung im Schuljahr, Erinnerung bei 3, 6, 9 …", () => {
+      const ha = (sid, j, m, t) => ({ schuelerId: sid, typ: "keinehausaufgabe", timestamp: new Date(j, m - 1, t, 9, 0).getTime() });
+      const e = [
+        ha("x", 2025, 7, 20),                                  // Vorjahr (bis 31.07.)
+        ha("x", 2025, 8, 1), ha("x", 2025, 11, 12), ha("x", 2026, 7, 31),  // Q1, Q2, Q4
+        ha("y", 2025, 9, 1),                                   // andere Person
+        { schuelerId: "x", typ: "stoerung", timestamp: new Date(2025, 8, 2).getTime() }
+      ];
+      gleich(Calc.haImSchuljahr(e, "x", "2026-03-10"), 3, "über Quartalsgrenzen, 1.8. bis 31.7.");
+      gleich(Calc.haImSchuljahr(e, "x", "2025-07-31"), 1, "Vorjahr");
+      gleich(Calc.elternHinweisFaellig(3, 3), true);
+      gleich(Calc.elternHinweisFaellig(4, 3), false);
+      gleich(Calc.elternHinweisFaellig(6, 3), true);
+      gleich(Calc.elternHinweisFaellig(2, 2), true);
+      gleich(Calc.elternHinweisFaellig(3, 0), false, "0 = keine Erinnerung");
+      gleich(Calc.elternHinweisFaellig(0, 3), false);
+    });
     fall("Klassen-Schwellen schlagen die globalen", () => {
       const eigene = [{ abPunkte: 1, note: 1 }];
       gleich(Calc.schwellenFuer(einstellungen(), { mitarbeitSchwellen: eigene }), eigene);
@@ -824,6 +841,70 @@
     });
     fall("Nichts aus der Zukunft", () => {
       gleich(Calc.neuigkeitenSeit(liste, "1.17.0", "1.18.0").map((n) => n.version), ["1.18.0"]);
+    });
+  });
+
+  gruppe("Checkliste „Vorbereitung“ als Datei", () => {
+    function fehlerText(fn) {
+      try { fn(); } catch (e) { return e.message; }
+      return "";
+    }
+    fall("Formate: mehrere Tage, nur Punkte, reine Liste", () => {
+      const a = Calc.checklisteAusDatei({ app: "noten-fritze-checkliste", tage: [
+        { datum: "2026-12-08", punkte: ["B"] },
+        { datum: "2026-12-07", punkte: ["  A  1 ", { text: "A2" }, "", null] },
+        { datum: "2026-12-08", punkte: ["C"] }
+      ] });
+      gleich(a.tage, [{ datum: "2026-12-07", punkte: ["A 1", "A2"] }, { datum: "2026-12-08", punkte: ["B", "C"] }],
+        "gleiche Tage zusammen, nach Datum, Leerraum bereinigt, leere weg");
+      gleich(Calc.checklisteAusDatei({ punkte: ["x"] }).tage, [{ datum: null, punkte: ["x"] }]);
+      gleich(Calc.checklisteAusDatei(["x", "y"]).tage, [{ datum: null, punkte: ["x", "y"] }]);
+    });
+    fall("Falsches Datum wird gemeldet, falsche Datei abgelehnt", () => {
+      const a = Calc.checklisteAusDatei({ tage: [{ datum: "2026-02-30", punkte: ["x"] }, { datum: "2026-12-07", punkte: ["y"] }] });
+      gleich(a.falscheDaten, ["2026-02-30"]);
+      gleich(a.tage.length, 1);
+      wahr(fehlerText(() => Calc.checklisteAusDatei({ tage: [{ datum: "7.12.2026", punkte: ["x"] }] })).indexOf("JJJJ-MM-TT") >= 0);
+      wahr(fehlerText(() => Calc.checklisteAusDatei({ app: "noten-fritze-reihe", stunden: [] })).indexOf("keine Checkliste") >= 0);
+      wahr(fehlerText(() => Calc.checklisteAusDatei({ tage: [] })) !== "", "leer");
+      wahr(fehlerText(() => Calc.checklisteAusDatei("Hallo")) !== "", "kein Objekt");
+    });
+    fall("Anhängen: Doppelte überspringen, Wochenende nicht übernehmen", () => {
+      const vorhanden = { "2026-12-07": [{ text: "Kopien 9a", erledigt: true }] };
+      const plan = Calc.checklisteImportPlan([
+        { datum: "2026-12-07", punkte: ["kopien  9A", "Beamer", "beamer"] },
+        { datum: "2026-12-12", punkte: ["Samstag"] },
+        { datum: "2026-12-07", punkte: ["Kreide"] }
+      ], vorhanden);
+      gleich(plan.length, 2);
+      gleich(plan[0].neu, ["Beamer", "Kreide"]);
+      gleich(plan[0].doppelt, 2, "vorhanden (Groß/klein, Leerraum) und doppelt in der Datei");
+      gleich(plan[1].wochenende, true);
+      gleich(plan[1].neu, []);
+      gleich(plan[1].anzahl, 1);
+    });
+    fall("Woche als Datei: ohne Haken, nach Datum", () => {
+      const d = Calc.checklisteDatei({
+        "2026-12-08": [{ id: "b", text: "B", erledigt: true }],
+        "2026-12-07": [{ id: "a", text: "A", erledigt: false }],
+        "2026-12-09": []
+      });
+      gleich(d, { app: "noten-fritze-checkliste", tage: [{ datum: "2026-12-07", punkte: ["A"] }, { datum: "2026-12-08", punkte: ["B"] }] });
+      gleich(Calc.checklisteImportPlan(Calc.checklisteAusDatei(d).tage, {}).map((p) => p.neu.length), [1, 1], "Datei lässt sich wieder einlesen");
+    });
+  });
+
+  gruppe("Reihen-Datei: Bausteine (auch von Hand oder per KI)", () => {
+    fall("Bausteine werden bereinigt", () => {
+      gleich(Calc.bausteinAusDatei("Nur Text"), { typ: "text", phase: "", minuten: "", text: "Nur Text" });
+      gleich(Calc.bausteinAusDatei({ phase: " Einstieg ", minuten: "5", text: "Bild", foo: 1 }),
+        { typ: "text", phase: "Einstieg", minuten: 5, text: "Bild" });
+      gleich(Calc.bausteinAusDatei({ typ: "link", url: " https://x.de ", minuten: -3 }),
+        { typ: "link", phase: "", minuten: "", text: "", url: "https://x.de" });
+      gleich(Calc.bausteinAusDatei({ typ: "datei", dateiId: "d1", name: "AB.pdf", groesse: 12 }),
+        { typ: "datei", phase: "", minuten: "", text: "", dateiId: "d1", name: "AB.pdf", groesse: 12 });
+      gleich(Calc.bausteinAusDatei({ typ: "trenner" }), null, "leer -> weg");
+      gleich(Calc.bausteinAusDatei(null), null);
     });
   });
 

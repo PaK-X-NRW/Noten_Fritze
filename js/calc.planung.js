@@ -10,7 +10,8 @@
    - Umzug von Planungen (Stunde verschoben/getauscht/zurück), Weiterschieben
      bei Ausfall, Rücken ohne Ausfall (nach hinten / nach vorne)
    - Unterrichtsreihen: Planungen nach Reihe gruppieren, als Vorlage ohne
-     Datum ablegen und stundenweise auf freie Stunden einer Klasse verteilen
+     Datum ablegen und stundenweise auf freie Stunden einer Klasse verteilen;
+     Bausteine aus einer Reihen-Datei (auch von Hand oder per KI) bereinigen
    Erweitert den Namespace Calc (calc.js lädt davor). Frei von DOM/DB.
    ========================================================================= */
 (function (global) {
@@ -284,8 +285,27 @@
       .slice(0, anzahl).map((z) => ({ datum: z.datum, blockId: z.blockId }));
   }
 
+  // Baustein aus einer Reihen-Datei – auch von Hand oder per KI erzeugt: nur die
+  // bekannten Felder, unbekannter Typ = Text, ein reiner Text wird zum
+  // Textbaustein, Minuten als ganze Zahl. null = leer (wird weggelassen).
+  function bausteinAusDatei(x) {
+    if (typeof x === "string") x = { text: x };
+    if (!x || typeof x !== "object") return null;
+    const typ = x.typ === "link" || x.typ === "datei" ? x.typ : "text";
+    const min = parseInt(x.minuten, 10);
+    const b = { typ, phase: String(x.phase || "").trim(), minuten: min > 0 ? min : "", text: String(x.text || "") };
+    if (typ === "link") b.url = String(x.url || "").trim();
+    if (typ === "datei") {
+      b.dateiId = x.dateiId || null;
+      b.name = String(x.name || "Datei");
+      b.groesse = Number(x.groesse) || 0;
+    }
+    if (typ === "text" && !b.text.trim() && !b.phase) return null;
+    return b;
+  }
+
   Object.assign(global.Calc, {
-    reihenAusPlanungen, reiheVorlage, reiheVerteilen,
+    reihenAusPlanungen, reiheVorlage, reiheVerteilen, bausteinAusDatei,
     PHASEN, einheitBestimmen, fahrplanAusPlanungen, fahrplanAufteilen, minutenSumme,
     vorherigeStunde, naechsteStunde, themaFortsetzung, planungenUmziehen, stundenReihe, weiterschiebenZuege, planungenRuecken
   });

@@ -6,6 +6,8 @@
    - Einträge einer Woche bzw. einer Zelle (Tag × Block)
    - Kalender: tatsächlicher Tag (Ferien, Änderungen, Termine), Monatsraster,
      nächste Termine; Farbe je Klasse
+   - Checkliste „Vorbereitung“ als Datei: lesen und prüfen, Anhängen planen
+     (Doppelte, Wochenende), Datei aus den Checklisten einer Woche
    Erweitert den Namespace Calc (calc.js lädt davor). Frei von DOM/DB.
    ========================================================================= */
 (function (global) {
@@ -228,7 +230,96 @@
       KLASSEN_FARBEN[(klassen || []).length % KLASSEN_FARBEN.length];
   }
 
+  // ---- Checkliste „Vorbereitung“ als Datei ------------------------------------
+  // Format (auch von Hand oder per KI erzeugt):
+  //   { app: "noten-fritze-checkliste", tage: [{ datum: "YYYY-MM-DD", punkte: ["…"] }] }
+  // Ebenfalls angenommen: { datum?, punkte: [...] } oder eine reine Liste.
+  // Punkte als Text oder { text }; Haken und IDs aus der Datei zählen nicht.
+  const CHECK_APP = "noten-fritze-checkliste";
+  const CHECK_TEXT_MAX = 300;
+  function checkDatumGueltig(d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const x = datumZuDate(d);
+    return Store.datumLokal(x) === d;
+  }
+  // Text eines Punktes vergleichbar machen (Leerraum, Groß-/Kleinschreibung)
+  function checkSchluessel(text) {
+    return String(text || "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  // Datei lesen und prüfen. Rückgabe: { tage: [{ datum | null, punkte: [Texte] }]
+  // (gleiche Tage zusammengefasst, nach Datum, ohne Datum zuerst), falscheDaten: [...] }.
+  // Wirft einen Fehler mit verständlicher Meldung, wenn nichts Brauchbares drinsteht.
+  function checklisteAusDatei(daten) {
+    if (daten && !Array.isArray(daten) && typeof daten === "object" && daten.app && daten.app !== CHECK_APP) {
+      throw new Error("Das ist keine Checkliste, sondern eine Datei vom Typ „" + daten.app + "“.");
+    }
+    let tage;
+    if (Array.isArray(daten)) tage = [{ datum: null, punkte: daten }];
+    else if (daten && Array.isArray(daten.tage)) tage = daten.tage;
+    else if (daten && Array.isArray(daten.punkte)) tage = [{ datum: daten.datum || null, punkte: daten.punkte }];
+    else throw new Error("In der Datei steht keine Checkliste.");
+    const nachDatum = {}, reihe = [], falscheDaten = [];
+    tage.forEach((t) => {
+      if (!t || !Array.isArray(t.punkte)) return;
+      const d = t.datum ? String(t.datum).trim() : null;
+      if (d && !checkDatumGueltig(d)) { falscheDaten.push(String(t.datum)); return; }
+      const key = d || "";
+      if (!nachDatum[key]) { nachDatum[key] = { datum: d, punkte: [] }; reihe.push(nachDatum[key]); }
+      t.punkte.forEach((p) => {
+        const roh = typeof p === "string" ? p : (p && typeof p === "object" ? p.text : "");
+        const text = String(roh || "").replace(/\s+/g, " ").trim().slice(0, CHECK_TEXT_MAX);
+        if (text) nachDatum[key].punkte.push(text);
+      });
+    });
+    const ergebnis = reihe.filter((t) => t.punkte.length)
+      .sort((a, b) => (a.datum || "") < (b.datum || "") ? -1 : (a.datum || "") > (b.datum || "") ? 1 : 0);
+    if (!ergebnis.length) {
+      throw new Error(falscheDaten.length
+        ? "Kein gültiges Datum (" + falscheDaten.join(", ") + ") – erwartet wird JJJJ-MM-TT, z. B. 2026-12-07."
+        : "In der Datei stehen keine Punkte.");
+    }
+    return { tage: ergebnis, falscheDaten };
+  }
+  // Was beim Anhängen passiert, je Tag (gleiche Tage zusammengefasst):
+  //   tage: [{ datum, punkte: [Texte] }] (datum gesetzt)
+  //   vorhanden: { datum: [{ text }] } – die Checklisten, die schon dastehen
+  // Rückgabe: [{ datum, neu: [Texte], doppelt, wochenende, anzahl }]. Doppelt =
+  // gleicher Text wie ein vorhandener oder ein früherer Punkt der Datei. Samstag
+  // und Sonntag zeigt der Wochenplan nicht – dort kommt nichts an.
+  function checklisteImportPlan(tage, vorhanden) {
+    const jeTag = {}, reihe = [];
+    (tage || []).forEach((t) => {
+      if (!jeTag[t.datum]) { jeTag[t.datum] = []; reihe.push(t.datum); }
+      jeTag[t.datum] = jeTag[t.datum].concat(t.punkte || []);
+    });
+    reihe.sort();
+    return reihe.map((datum) => {
+      const punkte = jeTag[datum];
+      const wt = datumZuDate(datum).getDay();
+      if (wt === 0 || wt === 6) return { datum, neu: [], doppelt: 0, wochenende: true, anzahl: punkte.length };
+      const da = {};
+      ((vorhanden || {})[datum] || []).forEach((x) => { da[checkSchluessel(x.text)] = true; });
+      const neu = [];
+      let doppelt = 0;
+      punkte.forEach((p) => {
+        const k = checkSchluessel(p);
+        if (!k) return;
+        if (da[k]) doppelt++;
+        else { da[k] = true; neu.push(p); }
+      });
+      return { datum, neu, doppelt, wochenende: false, anzahl: punkte.length };
+    });
+  }
+  // Checklisten als Datei (ohne Haken): checklisten = { datum: [{ text }] }
+  function checklisteDatei(checklisten) {
+    const tage = Object.keys(checklisten || {}).sort()
+      .map((datum) => ({ datum, punkte: (checklisten[datum] || []).map((x) => x.text).filter(Boolean) }))
+      .filter((t) => t.punkte.length);
+    return { app: CHECK_APP, tage };
+  }
+
   Object.assign(global.Calc, {
+    checklisteAusDatei, checklisteImportPlan, checklisteDatei, CHECK_APP,
     datumPlusTage, montagVon, kalenderwoche,
     abWoche, abWocheSetzen,
     versionenSortiert, versionFuer, versionBis, versionArchiviert,

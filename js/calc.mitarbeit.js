@@ -4,6 +4,8 @@
      Punkten (Schwellen), Notenvorschlag = Ø der Stundennoten;
      Verweigerung = glatte 6, Abwesenheitstage zählen nicht
    - punkteZuNote / schwellenFuer: Schwellen global oder je Klasse
+   - haImSchuljahr / elternHinweisFaellig: Erinnerung „Eltern informieren“
+     nach vergessenen Hausaufgaben (bzw. fehlendem Material) im Schuljahr
    Erweitert den Namespace Calc (calc.js lädt davor).
    ========================================================================= */
 (function (global) {
@@ -187,5 +189,27 @@
     return Store.DEFAULT_SETTINGS.mitarbeitSchwellen;
   }
 
-  Object.assign(global.Calc, { auswertungMitarbeit, punkteZuNote, schwellenFuer, tagVonTs });
+  // Anzahl der Vermerke „Keine HA/kein Material“ einer Schülerin bzw. eines
+  // Schülers im Schuljahr des Stichtags ("YYYY-MM-DD", 1. August bis 31. Juli).
+  // Zählt bewusst über Quartalsgrenzen hinweg (Absprache) – anders als die
+  // Spalte der Notenübersicht, die je Quartal zählt.
+  function haImSchuljahr(ereignisse, schuelerId, stichtag) {
+    const beginn = global.Calc.schuljahrBeginn(stichtag);
+    const ende = (parseInt(beginn.slice(0, 4), 10) + 1) + "-08-01";
+    return ereignisse.filter((e) => {
+      if (e.schuelerId !== schuelerId || e.typ !== "keinehausaufgabe") return false;
+      const tag = tagVonTs(e.timestamp);
+      return tag >= beginn && tag < ende;
+    }).length;
+  }
+
+  // Erinnerung „Eltern informieren“ fällig? Bei jedem Vielfachen der
+  // eingestellten Anzahl (3, 6, 9 …); 0 oder leer = nie.
+  function elternHinweisFaellig(anzahl, schwelle) {
+    const n = parseInt(schwelle, 10);
+    return n > 0 && anzahl > 0 && anzahl % n === 0;
+  }
+
+  Object.assign(global.Calc, { auswertungMitarbeit, punkteZuNote, schwellenFuer, tagVonTs,
+    haImSchuljahr, elternHinweisFaellig });
 })(window);

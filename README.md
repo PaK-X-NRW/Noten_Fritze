@@ -183,6 +183,8 @@ papierkorb     { id, klasseId, name, geloeschtAm(YYYY-MM-DD), export(Klassen-Exp
                  (Kopie einer angehängten Datei; den Inhalt entfernt der App-Start nach der Frist,
                  Name/Größe bleiben – auch im Baustein; im Backup nur auf Wunsch, als Base64)
 einstellungen  { key:'app', schemaVersion, aktuellesQuartal(1..4), haModus('punkte'|'note6'),
+                 elternHinweisHA (Erinnerung „Eltern informieren“ je n. Mal keine HA/kein Material
+                 im Schuljahr, Standard 3, 0 = aus),
                  gesehenVersion (zuletzt gezeigte Neuigkeiten, null = noch nie),
                  stundenzeiten [{ id, art('stunde'|'pause'), name, start, ende, nr }]
                  (bis 1.15: stundenplan, wird beim Lesen umgewandelt),
@@ -203,7 +205,7 @@ einstellungen  { key:'app', schemaVersion, aktuellesQuartal(1..4), haModus('punk
   Sitzplatz-Zuweisung, Einträge im Stundenplan, Termine, Planungen); das Löschen einer Kategorie oder einer Spalte nimmt die
   darin erfassten Noten mit.
 - **App-Version:** `APP_VERSION` in `js/version.js` (Schema `MAJOR.MINOR.PATCH`,
-  aktuell **1.19.0**) ist die sichtbare Programmversion: angezeigt unter
+  aktuell **1.20.0**) ist die sichtbare Programmversion: angezeigt unter
   Einstellungen → Über, Name des Service-Worker-Caches, Feld `appVersion` im
   JSON-Backup. Sie wird von Hand gepflegt und ist unabhängig von den beiden
   internen Zählern unten.
@@ -351,7 +353,7 @@ Stundennoten (`3+`, nicht `2,8`).
   | Gute Meldung        |  +2    |
   | Sehr gute Meldung   |  +3    |
   | Störung             |  −2    |
-  | Fehlende HA         |  −1    |
+  | Keine HA/kein Material |  −1 |
   | Leistungsverweigerung | – (Stundennote 6, s. unten) |
 
 - **Unterrichtsstunde als Einheit:** Der Tracker erfasst immer *in* einer Stunde.
@@ -379,11 +381,11 @@ Stundennoten (`3+`, nicht `2,8`).
   alles auf den Schirm passt. Hat ein Plan mehr Spalten als unter Einstellungen →
   Darstellung festgelegt (6–15, Standard 9), werden die Kacheln nicht weiter
   kleiner – das Raster lässt sich dann seitlich wischen (gilt auch im Reiter Sitzplan).
-- **Modi in der Topbar:** Abwesend (🤒), Leistungsverweigerung (🚫), Keine HA (📕)
+- **Modi in der Topbar:** Abwesend (🤒), Leistungsverweigerung (🚫), Keine HA/kein Material (📕)
   und Heatmap (⚙️) sind keine Kachel-Buttons mehr, sondern Modi. Ein aktiver Modus
   **färbt Topbar und Seite um** und blendet ein Hinweisbanner ein; danach ist die
   ganze Kachel das Tap-Ziel: Abwesenheit umschalten, Verweigerung für diese Stunde
-  vermerken (Badge auf der Kachel, Ereignis-Buttons deaktiviert), „keine HA“ für
+  vermerken (Badge auf der Kachel, Ereignis-Buttons deaktiviert), „keine HA/kein Material“ für
   diese Stunde vermerken (erneutes Tippen entfernt den Vermerk) oder den
   Heatmap-Wert per Slider setzen. Beendet wird ein
   Modus über „Fertig“, den Topbar-Button oder `Esc`.
@@ -439,6 +441,12 @@ Stundennoten (`3+`, nicht `2,8`).
   vergessener HA im Quartal eine zusätzliche **Stundennote 6** im Notenvorschlag –
   eine eigene Notenspalte entsteht dabei nicht, die Wirkung landet über den
   Quartalsabschluss in der Mitarbeitsnote.
+- **Eltern informieren:** Beim 3., 6., 9. … Vermerk „Keine HA/kein Material“ einer
+  Schülerin bzw. eines Schülers **im Schuljahr** (1. August bis 31. Juli, über die
+  Quartale hinweg) zeigt der Tracker ein Fenster, das ans Informieren der Eltern erinnert.
+  Gespeichert wird dabei nichts. Die Anzahl ist in den Einstellungen (Reiter Mitarbeit)
+  einstellbar, 0 schaltet die Erinnerung ab. Die Spalte in der Notenübersicht zählt
+  weiterhin je Quartal.
 - **Quartal abschließen:** Im Mitarbeit-Tab (bei gewähltem Quartal) überträgt ein
   Dialog die Notenvorschläge als richtige Noten – pro Schüler/in editierbar, in eine
   wählbare Ziel-Kategorie (Voreinstellung „Mündliche Mitarbeit“). Noten und
@@ -506,7 +514,12 @@ robustes Quoting (`"` verdoppelt). Der Import erkennt `,` **und** `;` automatisc
   („Wochenende & ToDos“). Über der 1. Stunde je Tag eine **Checkliste „✓ Vorbereitung“**
   (Kopien, Versuche …): ＋ legt Punkte direkt in der Zelle an (Enter = nächster Punkt),
   Kästchen hakt ab, Tipp auf den Text ändert oder löscht; offene Punkte vergangener Tage
-  sind rot. Tipp auf eine Klasse öffnet sie. **✏️ Bearbeiten**: Zelle
+  sind rot. Tipp auf „✓ Vorbereitung“ öffnet ein Menü: **Datei importieren** bzw. **Text
+  einfügen** (JSON `{ app: "noten-fritze-checkliste", tage: [{ datum, punkte }] }`, auch
+  `{ punkte }` oder eine reine Liste – dann fragt die App nach dem Tag; die Punkte werden
+  nach einer Vorschau **angehängt**, gleiche Texte übersprungen, Samstag/Sonntag nicht
+  übernommen), **Diese Woche als Datei speichern** (ohne Haken) und **Anleitung für die
+  KI** (Text zum Kopieren, der einer KI das Format erklärt). Tipp auf eine Klasse öffnet sie. **✏️ Bearbeiten**: Zelle
   antippen → Klasse (optional mit Raum) oder Freitext, jede Woche oder A/B getrennt,
   optional auch die folgende Stunde (Doppelstunde). **🗂 Pläne**: aktueller, geplante
   und archivierte Pläne; „Neuer Stundenplan ab …“ legt eine Kopie an, die ab der
@@ -531,7 +544,9 @@ robustes Quoting (`"` verdoppelt). Der Import erkennt `,` **und** `;` automatisc
   Vorschläge aus der Klasse); die Kachel im Stundenplan zeigt die Reihe als eigene Zeile.
   Die Ansicht „Reihen“ listet alle Reihen je Klasse (Stunden, Zeitraum): **Ansehen**
   (jede Stunde mit Thema, Phasen, Links, Dateinamen), **Exportieren** als Paket (JSON ohne
-  Datum/Klasse, Dateien auf Wunsch), **Reihe importieren** und **In Klasse übernehmen**:
+  Datum/Klasse, Dateien auf Wunsch), **Reihe importieren** (auch von Hand oder per KI
+  erzeugte Pakete; Bausteine werden bereinigt), **Anleitung für die KI** (Text zum Kopieren
+  mit dem Format: Thema und Bausteine je Stunde) und **In Klasse übernehmen**:
   Klasse und Startdatum wählen, die Vorschau zeigt, welche Stunde wohin kommt – verteilt
   wird stundenweise auf die freien Stunden laut Stundenplan, schon geplante Stunden werden
   übersprungen. Danach sind es ganz normale Planungen.
@@ -635,7 +650,7 @@ robustes Quoting (`"` verdoppelt). Der Import erkennt `,` **und** `;` automatisc
   Raumnamen den Plan mitten in der Stunde (Zähler und Heatmap bleiben).
 - **Tracker** – Start-Dialog (Stunde fortsetzen / Einzel- / Doppelstunde, Nachfrage bei
   vergessenen Stunden mit Nachtrage-Modus), Restzeit
-  und Modi (Abwesend · Verweigerung · Keine HA · Heatmap) in der Topbar, Kacheln je
+  und Modi (Abwesend · Verweigerung · Keine HA/kein Material · Heatmap) in der Topbar, Kacheln je
   Schüler/in mit 4 direkten Ereignis-Buttons als Piktogramme (★/★★/★★★/⚡ =
   Wortmeldung, Gute/Sehr gute Meldung, Störung), Zähler je Typ für die Stunde,
   Undo, Heatmap-Hintergrund + Legende, kompakte Kacheln bei breiten Plänen.
@@ -674,7 +689,8 @@ je Leistung und Excel-artiger Eingabe · Epochalnoten je Quartal, Drittelrundung
 und Zeugnis-/Jahresnote · Quartale (1.–4. Q) für die Mitarbeit · Sitzplan-Editor ·
 Tracker mit Stunden (anlegen/fortsetzen/nachtragen/beenden), Stundenzeiten/Restzeit
 (Einzel-/Doppelstunde), Piktogramm-Buttons, Tap/Undo/Heatmap, kompakte Kacheln,
-Modi für Abwesend/Leistungsverweigerung/Keine HA/Heatmap ·
+Modi für Abwesend/Leistungsverweigerung/Keine HA/kein Material/Heatmap ·
+Erinnerung „Eltern informieren“ nach n-mal keine HA/kein Material im Schuljahr ·
 Abwesenheiten (tageweise, beeinflusst Heatmap & Mitarbeitsnote) ·
 Mitarbeits-Auswertung nach dem Stundennoten-Modell + Notenvorschlag mit sichtbarer
 Herleitung · Quartal abschließen ohne Datenverlust (Übertrag als Noten, Quartal
